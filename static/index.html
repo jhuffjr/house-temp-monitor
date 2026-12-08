@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="House Temp">
+<meta name="theme-color" content="#0f1720">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>House Temp</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#15202b; --muted:#5b6b7a; --line:#e2e7ec;
+    --accent:#0b7a75; --heat:#d9480f; --cool:#1c7ed6; --ok:#2f9e44; --warn:#e8590c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0f1720; --card:#17212b; --ink:#e6edf3; --muted:#93a1ae; --line:#26333f;
+           --accent:#38c3b9; --heat:#ff8a4c; --cool:#5aa9f5; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px);}
+  .wrap{max-width:1100px;margin:0 auto}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
+  h1{font-size:22px;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px}
+  .grid{display:grid;gap:12px;grid-template-columns:1fr}
+  @media (min-width:760px){ .grid.top{grid-template-columns:1.1fr 1fr} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .big{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+  .temp{font-size:64px;font-weight:650;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .temp small{font-size:26px;font-weight:500;color:var(--muted)}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;
+        background:var(--line);color:var(--ink)}
+  .pill.heating{background:color-mix(in srgb,var(--heat) 18%,transparent);color:var(--heat)}
+  .pill.cooling{background:color-mix(in srgb,var(--cool) 18%,transparent);color:var(--cool)}
+  .pill.off{color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .stat{border-top:1px solid var(--line);padding-top:8px}
+  .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .stat span{color:var(--muted);font-size:12px}
+  .rooms{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  @media (min-width:500px){ .rooms{grid-template-columns:repeat(3,1fr)} }
+  @media (min-width:760px){ .rooms{grid-template-columns:repeat(2,1fr)} }
+  .room{border:1px solid var(--line);border-radius:12px;padding:10px}
+  .room .n{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room .t{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+  .room .m{font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle;background:var(--line)}
+  .dot.on{background:var(--ok)}
+  h2{font-size:15px;margin:0 0 10px;font-weight:650}
+  .tabs{display:flex;gap:6px;margin:16px 0 10px}
+  .tabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    padding:9px 0;border-radius:10px;font:inherit;font-weight:600}
+  .tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .chart{position:relative;height:260px}
+  .chart.short{height:180px}
+  .chart canvas{touch-action:pan-y !important}
+  .zoombar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px;min-height:34px}
+  .hint{color:var(--muted);font-size:12px}
+  #reset{border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;font-weight:600;
+    padding:6px 12px;border-radius:10px;visibility:hidden;white-space:nowrap;flex:none}
+  #reset.show{visibility:visible}
+  .switch{display:none;gap:8px;margin:0 0 12px}
+  .switch.show{display:flex}
+  .switch button{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+    border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;border-radius:12px;font:inherit;font-weight:650}
+  .switch button span{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+  .switch button.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .switch button.active span{color:var(--accent)}
+  .readout{min-height:2.9em;margin:-4px 0 6px;font-size:13px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
+  .readout b{color:var(--ink);font-weight:650}
+  .readout .it{white-space:nowrap;margin-right:10px;color:var(--ink)}
+  .readout .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  .xh{position:absolute;inset:0;pointer-events:none;display:none}
+  .xl{position:absolute;width:0;border-left:1px dashed var(--muted)}
+  .xd{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;border:2px solid var(--card)}
+  .warn{background:color-mix(in srgb,var(--warn) 15%,var(--card));border-color:var(--warn)}
+  a{color:var(--accent)}
+  footer{margin-top:16px;color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>House Temp</h1>
+    <div class="sub" id="updated">Loading…</div>
+  </header>
+
+  <div id="alert"></div>
+  <div class="switch" id="switch"></div>
+  <div class="grid top">
+    <div class="card" id="now"><p class="sub">Loading…</p></div>
+    <div class="card"><h2>Rooms</h2><div class="rooms" id="rooms"></div></div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-h="24" class="active">24 hours</button>
+    <button data-h="168">7 days</button>
+    <button data-h="720">30 days</button>
+  </div>
+  <div class="zoombar">
+    <span class="hint" id="hint">Pinch to zoom · two-finger drag to pan · double-tap to reset</span>
+    <button id="reset">Reset zoom</button>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Temperature &amp; setpoint</h2><div class="readout" id="r_cTemp"></div><div class="chart"><canvas id="cTemp"></canvas></div></div>
+    <div class="card"><h2>Rooms compared</h2><div class="readout" id="r_cRooms"></div><div class="chart"><canvas id="cRooms"></canvas></div></div>
+    <div class="card"><h2>Humidity</h2><div class="readout" id="r_cHum"></div><div class="chart short"><canvas id="cHum"></canvas></div></div>
+    <div class="card"><h2>Daily high / low and heat/cool runtime</h2><div class="readout" id="r_cDaily"></div><div class="chart"><canvas id="cDaily"></canvas></div></div>
+  </div>
+
+  <footer>Local only, read from your ecobee over HomeKit. <a id="csv" href="/api/export.csv?hours=24">Download CSV</a></footer>
+</div>
+
+<script src="chart.umd.min.js"></script>
+<script src="chartjs-adapter-date-fns.bundle.min.js"></script>
+<script src="hammer.min.js"></script>
+<script src="chartjs-plugin-zoom.min.js"></script>
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = () => ({ink:css('--ink'),muted:css('--muted'),line:css('--line'),accent:css('--accent'),heat:css('--heat'),cool:css('--cool')});
+const ROOM_COLORS = ['#0b7a75','#c2255c','#7048e8','#e8590c','#2f9e44','#1c7ed6','#f08c00','#5f3dc4'];
+let hours = 24, charts = {};
+const f = v => v == null ? '--' : (Math.round(v*10)/10).toFixed(1);
+const ago = s => s < 90 ? 'just now' : s < 3600 ? Math.round(s/60)+' min ago' : Math.round(s/3600)+' h ago';
+const cap = s => s ? s[0].toUpperCase()+s.slice(1) : '';
+
+async function j(u){ const r = await fetch(u,{cache:'no-store'}); if(!r.ok) throw new Error(r.status); return r.json(); }
+
+const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const TIME_CHARTS = ['cTemp','cRooms','cHum'];
+// which thermostat this page shows: ?t=label in the address (so each can have its own Home Screen icon)
+let sel = new URLSearchParams(location.search).get('t') || localStorage.getItem('thermostat') || '';
+let current = null;
+const roomName = (t, s) => (s.builtin || s.name === 'Built-in') ? `${t.name || t.label} (thermostat)` : s.name;
+
+function choose(label){
+  if(label === sel) return;
+  sel = label; localStorage.setItem('thermostat', sel);
+  const u = new URL(location.href); u.searchParams.set('t', sel); history.replaceState(null, '', u);
+  zoomed = false; document.getElementById('reset').classList.remove('show');
+  document.getElementById('csv').href = `/api/export.csv?hours=${hours}&t=${encodeURIComponent(sel)}`;
+  refresh();
+}
+document.getElementById('switch').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(b) choose(b.dataset.t);
+});
+
+function renderNow(d){
+  const ths = d.thermostats;
+  if(!ths.length){ document.getElementById('now').innerHTML = '<p>No readings yet. Give it a minute after starting.</p>'; return null; }
+  if(!ths.some(t => t.label === sel)) sel = ths[0].label;
+  const sw = document.getElementById('switch');
+  sw.classList.toggle('show', ths.length > 1);
+  sw.innerHTML = ths.map(t => `<button data-t="${esc(t.label)}" class="${t.label===sel?'active':''}">${esc(t.name||t.label)}<span>${f(t.temp_f)}°</span></button>`).join('');
+  const t = ths.find(t => t.label === sel);
+  current = t;
+  document.title = ths.length > 1 ? `${t.name||t.label} · House Temp` : 'House Temp';
+  document.getElementById('csv').href = `/api/export.csv?hours=${hours}&t=${encodeURIComponent(sel)}`;
+  const age = d.now - t.ts;
+  document.getElementById('updated').textContent = esc(t.name||t.label) + ' · ' + ago(age);
+  const warns = [];
+  if(!t.online) warns.push('Thermostat is not answering. Check that the Acer and thermostat are on the same network.');
+  else if(age > 600) warns.push('No new readings for '+ago(age).replace(' ago','')+'. Is the monitor service running?');
+  const low = (t.sensors||[]).filter(s => s.low_battery);
+  if(low.length) warns.push('Low battery: ' + low.map(s=>esc(roomName(t,s))).join(', ') + '.');
+  document.getElementById('alert').innerHTML = warns.length ? `<div class="card warn" style="margin-bottom:12px">${warns.join('<br>')}</div>` : '';
+
+  const target = t.mode === 'auto' ? `${f(t.heat_f)}–${f(t.cool_f)}°` : (t.target_f==null?'--':f(t.target_f)+'°');
+  const run = t.running || 'idle';
+  const l = t.last24 || {};
+  const hh = v => v==null ? '--' : v < 1 ? Math.round(v*60)+' min' : v.toFixed(1)+' h';
+  const cooling = l.cool_h>0 && l.cool_h>(l.heat_h||0);
+  // less than a day of data yet? say so instead of implying 24 hours
+  const partial = l.first && (d.now - l.first) < 23.5*3600;
+  const since = partial ? 'Since ' + new Date(l.first*1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + ' (first reading)' : 'Last 24 hours';
+  document.getElementById('now').innerHTML = `
+    <div class="big">
+      <div class="temp">${f(t.temp_f)}<small>°F</small></div>
+      <div style="padding-bottom:8px">
+        <div><span class="pill ${run}">${cap(run)}</span> <span class="pill off">${cap(t.mode||'--')}</span>
+        ${t.comfort ? `<span class="pill off">${cap(t.comfort)}</span>`:''}</div>
+        <div class="sub" style="margin-top:6px">Set to ${target} · Humidity ${t.humidity==null?'--':Math.round(t.humidity)+'%'}</div>
+      </div>
+    </div>
+    <div class="sub" style="margin-top:14px">${since}</div>
+    <div class="stats" style="margin-top:6px">
+      <div class="stat"><b>${f(l.lo)}°</b><span>Low</span></div>
+      <div class="stat"><b>${f(l.hi)}°</b><span>High</span></div>
+      <div class="stat"><b>${cooling ? hh(l.cool_h) : hh(l.heat_h)}</b><span>${cooling?'Cooling':'Heating'} runtime</span></div>
+    </div>`;
+  document.getElementById('rooms').innerHTML = (t.sensors||[]).map(s => `
+    <div class="room">
+      <div class="n">${esc(roomName(t, s))}</div>
+      <div class="t">${f(s.temp_f)}°</div>
+      <div class="m">${s.occupied==null?'':`<span class="dot ${s.occupied?'on':''}"></span>${s.occupied?'Occupied':'Empty'}`}
+        ${s.battery!=null?` · ${s.battery}%`:''}</div>
+    </div>`).join('') || '<div class="sub">No SmartSensors reported.</div>';
+  return t;
+}
+
+let zoomed = false, fetchTimer = null, syncing = false;
+
+// ---- readout line above each chart + crosshair overlay.
+// Reading values never redraws the chart: we look the values up ourselves and
+// move a thin HTML line/dots on top of the canvas, so it keeps up with your finger.
+const HINT = 'Touch and drag along the chart to read values.';
+function nearest(arr, x){            // binary search on sorted {x,y} points
+  let lo = 0, hi = arr.length - 1;
+  if(hi < 0) return null;
+  while(hi - lo > 1){ const m = (lo + hi) >> 1; (arr[m].x < x ? lo = m : hi = m); }
+  return Math.abs(arr[lo].x - x) <= Math.abs(arr[hi].x - x) ? arr[lo] : arr[hi];
+}
+function overlay(ch){
+  const box = ch.canvas.parentNode;
+  let o = box.querySelector('.xh');
+  if(!o){
+    o = document.createElement('div'); o.className = 'xh';
+    o.innerHTML = '<div class="xl"></div>'; box.appendChild(o);
+  }
+  return o;
+}
+function hideScrub(ch){
+  const o = ch && ch.canvas.parentNode.querySelector('.xh'); if(o) o.style.display = 'none';
+  const el = ch && document.getElementById('r_'+ch.canvas.id); if(el) el.textContent = HINT;
+}
+function clearReadouts(){ Object.values(charts).forEach(hideScrub); }
+function scrub(ch, clientX){
+  const id = ch.canvas.id, xs = ch.scales.x, area = ch.chartArea;
+  const rect = ch.canvas.getBoundingClientRect();
+  const px = Math.min(Math.max(clientX - rect.left, area.left), area.right);
+  const isDaily = id === 'cDaily';
+  let title, xPix, hits = [];
+  if(isDaily){
+    const n = ch.data.labels.length; if(!n) return;
+    const idx = Math.min(n-1, Math.max(0, Math.round(xs.getValueForPixel(px))));
+    title = ch.data.labels[idx]; xPix = xs.getPixelForValue(idx);
+    ch.data.datasets.forEach(ds => { const v = ds.data[idx]; if(v != null) hits.push({ds, y:v}); });
+  } else {
+    const xv = xs.getValueForPixel(px); let best = null;
+    ch.data.datasets.forEach(ds => {
+      const p = nearest(ds.data, xv);
+      if(p && p.y != null){ hits.push({ds, y:p.y, x:p.x}); if(!best || Math.abs(p.x-xv) < Math.abs(best-xv)) best = p.x; }
+    });
+    if(best == null) return;
+    xPix = xs.getPixelForValue(best);
+    title = new Date(best).toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  }
+  // readout text
+  const el = document.getElementById('r_'+id);
+  el.innerHTML = `<b>${esc(title)}</b><br>` + hits.map(({ds, y}) => {
+    const bar = ds.type === 'bar', col = bar ? ds.backgroundColor : ds.borderColor;
+    const val = bar ? (isDaily ? y.toFixed(1)+' h' : Math.round(y)+'%') : (id === 'cHum' ? Math.round(y)+'%' : f(y)+'°');
+    return `<span class="it"><span class="sw" style="background:${col}"></span>${esc(ds.label)} ${val}</span>`;
+  }).join('');
+  // crosshair + dots
+  const o = overlay(ch);
+  o.style.display = 'block';
+  const line = o.firstChild;
+  line.style.left = xPix + 'px'; line.style.top = area.top + 'px'; line.style.height = (area.bottom - area.top) + 'px';
+  o.querySelectorAll('.xd').forEach(d => d.remove());
+  hits.forEach(({ds, y}) => {
+    if(ds.type === 'bar') return;
+    const sc = ch.scales[ds.yAxisID || 'y']; if(!sc) return;
+    const d = document.createElement('div'); d.className = 'xd';
+    d.style.left = xPix + 'px'; d.style.top = sc.getPixelForValue(y) + 'px'; d.style.background = ds.borderColor;
+    o.appendChild(d);
+  });
+}
+function attachScrub(id){
+  const el = document.getElementById(id); let raf = 0, lastX = 0;
+  const go = x => { lastX = x; if(!raf) raf = requestAnimationFrame(() => { raf = 0; const ch = charts[id]; if(ch) scrub(ch, lastX); }); };
+  el.addEventListener('touchstart', e => { if(e.touches.length === 1) go(e.touches[0].clientX); else hideScrub(charts[id]); }, {passive:true});
+  el.addEventListener('touchmove',  e => { if(e.touches.length === 1) go(e.touches[0].clientX); }, {passive:true});
+  el.addEventListener('mousemove',  e => go(e.clientX));
+}
+['cTemp','cRooms','cHum','cDaily'].forEach(attachScrub);
+// tap anywhere that isn't a chart clears the readouts
+document.addEventListener('touchstart', e => { if(!e.target.closest('canvas')) clearReadouts(); }, {passive:true});
+document.addEventListener('mousedown', e => { if(!e.target.closest('canvas')) clearReadouts(); });
+
+function zoomOpts(){
+  return {
+    limits:{x:{min:'original', max:'original', minRange:20*60*1000}},
+    pan:{enabled:false, mode:'x'},
+    zoom:{pinch:{enabled:false}, wheel:{enabled:true, speed:0.08}, mode:'x', onZoomComplete:({chart})=>afterZoom(chart)}
+  };
+}
+function baseOpts(c, yTitle){
+  return {
+    responsive:true, maintainAspectRatio:false, animation:false, events:[],
+    plugins:{legend:{labels:{color:c.muted,boxWidth:12,usePointStyle:true}}, tooltip:{enabled:false}, zoom:zoomOpts()},
+    scales:{
+      x:{type:'time', time:{tooltipFormat:'EEE MMM d, h:mm a'},
+         ticks:{color:c.muted,maxRotation:0,autoSkipPadding:18}, grid:{color:c.line}},
+      y:{ticks:{color:c.muted}, grid:{color:c.line}, title:{display:!!yTitle,text:yTitle,color:c.muted}}
+    }
+  };
+}
+function draw(id, cfg){
+  if(charts[id]) charts[id].destroy();
+  const ch = charts[id] = new Chart(document.getElementById(id), cfg);
+  hideScrub(ch);
+  ch.canvas.style.touchAction = 'pan-y';   // vertical swipe scrolls the page; pinch + sideways go to the chart
+  return ch;
+}
+
+// keep all time charts on the same window, then load finer detail for it
+function afterZoom(src){
+  if(syncing) return;
+  clearReadouts();
+  const {min, max} = src.scales.x;
+  syncing = true;
+  TIME_CHARTS.forEach(id => { const ch = charts[id]; if(ch && ch !== src) ch.zoomScale('x', {min, max}, 'none'); });
+  syncing = false;
+  zoomed = src.isZoomedOrPanned();
+  document.getElementById('reset').classList.toggle('show', zoomed);
+  clearTimeout(fetchTimer);
+  fetchTimer = setTimeout(() => loadDetail(min, max), 250);
+}
+async function loadDetail(min, max){
+  const span = max - min, now = Date.now(), from = now - hours*3600e3;
+  const s = Math.max(from, min - span), e = Math.min(now, max + span);
+  try{
+    const q = `&t=${encodeURIComponent(sel)}`;
+    const h = zoomed ? await j(`/api/history?hours=${hours}&start=${Math.floor(s/1000)}&end=${Math.ceil(e/1000)}&visible=${Math.round(span/1000)}`+q)
+                     : await j('/api/history?hours='+hours+q);
+    const sets = timeSets(h, C());
+    TIME_CHARTS.forEach(id => { const ch = charts[id]; if(ch && sets[id]){ ch.data.datasets = sets[id]; ch.update('none'); } });
+  }catch(err){}
+}
+function resetZoom(){
+  zoomed = false;
+  TIME_CHARTS.forEach(id => charts[id] && charts[id].resetZoom('none'));
+  document.getElementById('reset').classList.remove('show');
+  refresh();
+}
+
+function timeSets(h, c){
+  const th = h.thermostat.filter(r => r.label === sel);
+  const pts = k => th.map(r => ({x:r.t*1000, y:r[k]}));
+  const temp = [{label:'Indoor', data:pts('temp_f'), borderColor:c.accent, backgroundColor:c.accent, borderWidth:2, pointRadius:0, tension:.25, yAxisID:'y'}];
+  if(th.some(r=>r.target_f!=null)) temp.push({label:'Setpoint', data:pts('target_f'), borderColor:c.muted, borderDash:[5,4], borderWidth:1.5, pointRadius:0, stepped:true, yAxisID:'y'});
+  if(th.some(r=>r.heat_f!=null)) temp.push({label:'Heat to', data:pts('heat_f'), borderColor:c.heat, borderDash:[5,4], borderWidth:1.2, pointRadius:0, stepped:true});
+  if(th.some(r=>r.cool_f!=null)) temp.push({label:'Cool to', data:pts('cool_f'), borderColor:c.cool, borderDash:[5,4], borderWidth:1.2, pointRadius:0, stepped:true});
+  if(th.some(r=>r.heat_frac>0) || !th.some(r=>r.cool_frac>0)) temp.push({label:'Heating', type:'bar', data:th.map(r=>({x:r.t*1000,y:r.heat_frac*100})), backgroundColor:c.heat+'55', borderWidth:0, yAxisID:'y2', barPercentage:1, categoryPercentage:1});
+  if(th.some(r=>r.cool_frac>0)) temp.push({label:'Cooling', type:'bar', data:th.map(r=>({x:r.t*1000,y:r.cool_frac*100})), backgroundColor:c.cool+'55', borderWidth:0, yAxisID:'y2', barPercentage:1, categoryPercentage:1});
+  const se = h.sensors.filter(s => s.label === sel);
+  const names = [...new Set(se.map(s=>s.name))];
+  const rooms = names.map((n,i)=>{
+    const rows = se.filter(s=>s.name===n), color = ROOM_COLORS[i%ROOM_COLORS.length];
+    return {label: current ? roomName(current, {name:n, builtin:rows.some(r=>r.builtin)}) : n,
+      data:rows.map(s=>({x:s.t*1000,y:s.temp_f})), borderColor:color, backgroundColor:color, borderWidth:1.8, pointRadius:0, tension:.25};
+  });
+  const hum = [{label:'Humidity', data:pts('humidity'), borderColor:c.cool, backgroundColor:c.cool+'22', fill:true, borderWidth:1.8, pointRadius:0, tension:.25}];
+  return {cTemp:temp, cRooms:rooms, cHum:hum};
+}
+
+function renderHistory(h){
+  const c = C();
+  const sets = timeSets(h, c);
+  const o = baseOpts(c,'°F');
+  o.scales.y2 = {position:'right', min:0, max:400, display:false};
+  draw('cTemp',{type:'line', data:{datasets:sets.cTemp}, options:o});
+  draw('cRooms',{type:'line', data:{datasets:sets.cRooms}, options:baseOpts(c,'°F')});
+  const oh = baseOpts(c,'%'); oh.plugins.legend = {display:false};
+  draw('cHum',{type:'line', data:{datasets:sets.cHum}, options:oh});
+
+  // daily (not zoomable)
+  const d = h.daily.filter(r => r.label === sel);
+  const anyCool = d.some(r=>r.cool_h>0), anyHeat = d.some(r=>r.heat_h>0) || !anyCool;
+  const od = {responsive:true, maintainAspectRatio:false, animation:false, events:[],
+    plugins:{legend:{labels:{color:c.muted,boxWidth:12,usePointStyle:true}}, tooltip:{enabled:false}, zoom:{pan:{enabled:false},zoom:{pinch:{enabled:false},wheel:{enabled:false}}}},
+    scales:{x:{ticks:{color:c.muted,maxRotation:0,autoSkipPadding:12},grid:{display:false}},
+            y:{ticks:{color:c.muted},grid:{color:c.line},title:{display:true,text:'°F',color:c.muted}},
+            y2:{position:'right',min:0,ticks:{color:c.muted},grid:{display:false},title:{display:true,text:'hours',color:c.muted}}}};
+  const lbls = d.map(r=>{const [y,m,dd]=r.day.split('-'); return new Date(y,m-1,dd).toLocaleDateString([], {month:'short',day:'numeric'});});
+  const ds = [
+    {type:'line',label:'High',data:d.map(r=>r.hi),borderColor:c.heat,backgroundColor:c.heat,pointRadius:2,borderWidth:1.5},
+    {type:'line',label:'Low',data:d.map(r=>r.lo),borderColor:c.cool,backgroundColor:c.cool,pointRadius:2,borderWidth:1.5},
+  ];
+  if(anyHeat) ds.push({type:'bar',label:'Heat runtime',data:d.map(r=>r.heat_h),backgroundColor:c.heat+'66',yAxisID:'y2'});
+  if(anyCool) ds.push({type:'bar',label:'Cool runtime',data:d.map(r=>r.cool_h),backgroundColor:c.cool+'66',yAxisID:'y2'});
+  draw('cDaily',{data:{labels:lbls, datasets:ds}, options:od}).canvas.style.touchAction = 'auto';
+}
+
+async function refresh(){
+  try{
+    const now = await j('/api/current');
+    const t = renderNow(now);
+    if(!t || zoomed) return;          // don't yank the view while you're zoomed in
+    renderHistory(await j(`/api/history?hours=${hours}&t=${encodeURIComponent(sel)}`));
+  }catch(e){
+    console.error(e);
+    document.getElementById('updated').textContent = 'Can’t reach the monitor';
+    document.getElementById('alert').innerHTML = '<div class="card warn" style="margin-bottom:12px">Can’t reach the Acer. Are you on home Wi-Fi (or Tailscale)?</div>';
+  }
+}
+document.getElementById('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active', x===b));
+  hours = +b.dataset.h; document.getElementById('csv').href = `/api/export.csv?hours=${hours}&t=${encodeURIComponent(sel)}`;
+  zoomed = false; document.getElementById('reset').classList.remove('show'); refresh();
+});
+document.getElementById('reset').addEventListener('click', resetZoom);
+// double-tap (iPhone/iPad) or double-click (computer) on a time chart resets zoom
+TIME_CHARTS.forEach(id => {
+  const el = document.getElementById(id);
+  const mc = new Hammer.Manager(el, {touchAction: 'pan-y'});
+  mc.add(new Hammer.Tap({event: 'doubletap', taps: 2, interval: 450, time: 350, threshold: 12, posThreshold: 60}));
+  mc.on('doubletap', () => { if(zoomed) resetZoom(); });
+  // two fingers: drag to pan and pinch to zoom in one gesture (one finger is for reading values)
+  let g = null, raf = 0, last = null;
+  const pts = e => { const a = e.touches[0], b = e.touches[1];
+    return {cx:(a.clientX+b.clientX)/2, d:Math.max(10, Math.abs(a.clientX-b.clientX))}; };
+  const apply = () => { raf = 0; const ch = charts[id]; if(!ch || !g || !last) return;
+    const area = ch.chartArea, r = el.getBoundingClientRect(), w = area.right - area.left;
+    let span = Math.max(20*60e3, Math.min(g.full.max - g.full.min, g.span * g.d / last.d));
+    let min = g.v - ((last.cx - r.left - area.left) / w) * span;
+    min = Math.max(g.full.min, Math.min(min, g.full.max - span));
+    ch.zoomScale('x', {min, max: min + span}, 'none'); };
+  el.addEventListener('touchstart', e => {
+    if(e.touches.length !== 2) { g = null; return; }
+    const ch = charts[id]; if(!ch) return; hideScrub(ch);
+    const p = pts(e), r = el.getBoundingClientRect(), x = ch.scales.x;
+    const ib = ch.getInitialScaleBounds ? ch.getInitialScaleBounds().x : null;
+    const full = {min: (ib && ib.min != null) ? ib.min : x.min, max: (ib && ib.max != null) ? ib.max : x.max};
+    g = {d:p.d, span:x.max - x.min, v:x.getValueForPixel(p.cx - r.left), full, moved:false}; last = p;
+  }, {passive:true});
+  el.addEventListener('touchmove', e => {
+    if(!g || e.touches.length !== 2) return;
+    e.preventDefault(); last = pts(e); g.moved = true; if(!raf) raf = requestAnimationFrame(apply);
+  }, {passive:false});
+  el.addEventListener('touchend', e => {
+    if(g && e.touches.length < 2) { const moved = g.moved; g = null; const ch = charts[id]; if(ch && moved) afterZoom(ch); }
+  }, {passive:true});
+  el.addEventListener('touchcancel', () => { g = null; }, {passive:true});
+  el.addEventListener('dblclick', () => { if(zoomed) resetZoom(); });
+});
+document.addEventListener('visibilitychange', () => { if(!document.hidden) refresh(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { zoomed=false; refresh(); });
+refresh(); setInterval(refresh, 60000);
+</script>
+</body>
+</html>

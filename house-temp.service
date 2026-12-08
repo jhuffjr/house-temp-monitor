@@ -1,0 +1,17 @@
+[Unit]
+Description=House Temp Monitor (ecobee-local logger + dashboard)
+After=network-online.target
+Wants=network-online.target
+# keep retrying forever (e.g. if Wi-Fi is slow to come up after a power cut)
+StartLimitIntervalSec=0
+
+[Service]
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python __DIR__/monitor.py --port 8088 --interval 60
+LimitNOFILE=65536
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

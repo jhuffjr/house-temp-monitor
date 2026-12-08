@@ -1,0 +1,6 @@
+[Unit]
+Description=House Temp Monitor self-check (restart if the dashboard stops answering)
+
+[Service]
+Type=oneshot
+ExecStart=__DIR__/house-temp-check.sh
