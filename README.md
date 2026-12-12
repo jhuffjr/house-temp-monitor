@@ -38,7 +38,7 @@ Tip: give the AceMagic a reserved (DHCP reservation) IP in your router so the ad
    ```
 The monitor picks up every pairing file in `~/ecobee-local` when it starts. Existing history is kept.
 
-Each thermostat gets its own separate dashboard: its own current card, rooms, temperature, room, humidity and daily charts. Switch between them with the buttons at the top, which also show each one's current temperature. The CSV download covers the thermostat you're viewing.
+Each thermostat gets its own separate dashboard: its own current card, rooms, temperature, room, humidity and daily charts. Switch between them with the buttons at the top, which also show each one's current temperature. The rooms chart and the room tiles always include the thermostat's own temperature as "<Name> (thermostat)", alongside each SmartSensor, so a thermostat with two sensors shows three lines. If a thermostat doesn't report its own built-in sensor, the line is drawn from its main reading instead. The CSV download covers the thermostat you're viewing.
 
 To give each thermostat its own Home Screen icon, open it in Safari with `?t=<label>` (for example `http://192.168.1.194:8088/?t=upstairs`), then Share → Add to Home Screen and name it. Do the same for `?t=downstairs`.
 

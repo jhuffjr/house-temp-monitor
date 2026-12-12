@@ -139,7 +139,8 @@ const TIME_CHARTS = ['cTemp','cRooms','cHum'];
 // which thermostat this page shows: ?t=label in the address (so each can have its own Home Screen icon)
 let sel = new URLSearchParams(location.search).get('t') || localStorage.getItem('thermostat') || '';
 let current = null;
-const roomName = (t, s) => (s.builtin || s.name === 'Built-in') ? `${t.name || t.label} (thermostat)` : s.name;
+const isOwn = (t, s) => !!(s.builtin || s.name === 'Built-in' || (t && s.name && s.name.trim().toLowerCase() === String(t.name || t.label || '').trim().toLowerCase()));
+const roomName = (t, s) => isOwn(t, s) ? `${t.name || t.label} (thermostat)` : s.name;
 
 function choose(label){
   if(label === sel) return;
@@ -196,7 +197,12 @@ function renderNow(d){
       <div class="stat"><b>${f(l.hi)}°</b><span>High</span></div>
       <div class="stat"><b>${cooling ? hh(l.cool_h) : hh(l.heat_h)}</b><span>${cooling?'Cooling':'Heating'} runtime</span></div>
     </div>`;
-  document.getElementById('rooms').innerHTML = (t.sensors||[]).map(s => `
+  let tiles = (t.sensors||[]).slice();
+  if(!tiles.some(s => isOwn(t, s) && s.temp_f != null) && t.temp_f != null){
+    tiles = tiles.filter(s => !isOwn(t, s));
+    tiles.unshift({name:'Built-in', builtin:1, temp_f:t.temp_f, occupied:null, battery:null});
+  }
+  document.getElementById('rooms').innerHTML = tiles.map(s => `
     <div class="room">
       <div class="n">${esc(roomName(t, s))}</div>
       <div class="t">${f(s.temp_f)}°</div>
@@ -354,10 +360,18 @@ function timeSets(h, c){
   if(th.some(r=>r.cool_frac>0)) temp.push({label:'Cooling', type:'bar', data:th.map(r=>({x:r.t*1000,y:r.cool_frac*100})), backgroundColor:c.cool+'55', borderWidth:0, yAxisID:'y2', barPercentage:1, categoryPercentage:1});
   const se = h.sensors.filter(s => s.label === sel);
   const names = [...new Set(se.map(s=>s.name))];
-  const rooms = names.map((n,i)=>{
-    const rows = se.filter(s=>s.name===n), color = ROOM_COLORS[i%ROOM_COLORS.length];
-    return {label: current ? roomName(current, {name:n, builtin:rows.some(r=>r.builtin)}) : n,
-      data:rows.map(s=>({x:s.t*1000,y:s.temp_f})), borderColor:color, backgroundColor:color, borderWidth:1.8, pointRadius:0, tension:.25};
+  const own = n => isOwn(current, {name:n, builtin:se.some(r=>r.name===n && r.builtin)});
+  // the thermostat's own temperature always gets a line: from its built-in sensor when that has data,
+  // otherwise straight from the thermostat reading (same numbers as the Indoor line above)
+  const ownHasData = names.some(n => own(n) && se.some(r=>r.name===n && r.temp_f!=null));
+  const sets = names.filter(n => !(own(n) && !ownHasData)).map(n => ({n, rows:se.filter(s=>s.name===n)}));
+  if(!ownHasData) sets.unshift({n:null, rows:th.map(r=>({t:r.t, temp_f:r.temp_f}))});
+  sets.sort((a,b) => (b.n===null || own(b.n)) - (a.n===null || own(a.n)));   // thermostat first
+  const rooms = sets.map(({n,rows},i)=>{
+    const color = ROOM_COLORS[i%ROOM_COLORS.length];
+    const isT = n===null || own(n);
+    return {label: isT ? `${(current && (current.name||current.label)) || sel} (thermostat)` : n,
+      data:rows.map(s=>({x:s.t*1000,y:s.temp_f})), borderColor:color, backgroundColor:color, borderWidth:isT?2.2:1.8, pointRadius:0, tension:.25};
   });
   const hum = [{label:'Humidity', data:pts('humidity'), borderColor:c.cool, backgroundColor:c.cool+'22', fill:true, borderWidth:1.8, pointRadius:0, tension:.25}];
   return {cTemp:temp, cRooms:rooms, cHum:hum};
