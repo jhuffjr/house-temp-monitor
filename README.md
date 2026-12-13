@@ -38,7 +38,7 @@ Tip: give the AceMagic a reserved (DHCP reservation) IP in your router so the ad
    ```
 The monitor picks up every pairing file in `~/ecobee-local` when it starts. Existing history is kept.
 
-Each thermostat gets its own separate dashboard: its own current card, rooms, temperature, room, humidity and daily charts. Switch between them with the buttons at the top, which also show each one's current temperature. The rooms chart and the room tiles always include the thermostat's own temperature as "<Name> (thermostat)", alongside each SmartSensor, so a thermostat with two sensors shows three lines. If a thermostat doesn't report its own built-in sensor, the line is drawn from its main reading instead. The CSV download covers the thermostat you're viewing.
+Each thermostat gets its own separate dashboard: its own current card, rooms, temperature, room, humidity and daily charts. Switch between them with the buttons at the top, which also show each one's current temperature. The CSV download covers the thermostat you're viewing.
 
 To give each thermostat its own Home Screen icon, open it in Safari with `?t=<label>` (for example `http://192.168.1.194:8088/?t=upstairs`), then Share → Add to Home Screen and name it. Do the same for `?t=downstairs`.
 
@@ -57,10 +57,6 @@ The service is a system service. It starts at boot without anyone logging in and
 It turns off sleep and suspend, makes the network come up before login (and warns you if the Wi-Fi password is stored only in your login keyring), and checks the home folder isn't encrypted. Ethernet is the most reliable connection. In the BIOS, set **Restore on AC Power Loss** (or **State After G3**) to **Power On** so it comes back after a power cut.
 
 Test it: `sudo reboot`, don't log in, wait about 2 minutes, then open the dashboard on your iPhone.
-
-### Checking status
-
-Run `./status.sh` in the house-temp-monitor folder. It checks the program, self-check timer, dashboard, both thermostats, open files, saved data, disk, memory and address, then ends with one line: `VERDICT: ALL GOOD`, `WORKING, with notes`, or `PROBLEM` with what to do. It exits with an error code only on PROBLEM.
 
 ### Self-check and remote access
 
@@ -110,6 +106,5 @@ This uses 30 days of fake data in a separate `house_temp_demo.db`. Add `--demo-t
 - `static/`: dashboard page, charts (Chart.js + zoom plugin bundled, works offline), icons
 - `house-temp.service`: systemd unit (install.sh fills in your user and path)
 - `install.sh`: one-step installer
-- `status.sh`: one-command status with a single verdict
 - `install-selfcheck.sh`, `house-temp-check.sh`, `house-temp-check.service`, `house-temp-check.timer`: the 2-minute self-check
 - `headless-setup.sh`: disables sleep and checks network-at-boot for headless use

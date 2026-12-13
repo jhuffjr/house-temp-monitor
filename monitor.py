@@ -44,6 +44,32 @@ def num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
+class WallKalman:
+    """1D Kalman filter for smoothing implied wall temperature when no built-in
+    sensor is exposed over HomeKit."""
+    def __init__(self, initial_x=None, q=0.004, r=0.12):
+        self.q = q  # process variance (°F^2 per step)
+        self.r = r  # measurement variance (°F^2)
+        self.x = initial_x
+        self.p = 0.05 if initial_x is not None else 1.0
+
+    def update(self, z):
+        if self.x is None:
+            self.x = z
+            return round(self.x, 1)
+        # Predict
+        self.p += self.q
+        # Gate sudden schedule-exclusion spikes (>3°F jump in 1 min)
+        if abs(z - self.x) > 3.0:
+            self.p += self.q * 5
+            return round(self.x, 1)
+        # Update
+        k = self.p / (self.p + self.r)
+        self.x = self.x + k * (z - self.x)
+        self.p = (1.0 - k) * self.p
+        return round(self.x, 1)
+
+
 # --------------------------------------------------------------------- storage
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS thermostat (
@@ -72,9 +98,15 @@ class Store:
         self.path = path
         self.interval = interval
         self.lock = threading.Lock()
+        self.filters = {}
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with self.conn() as c:
             c.executescript(SCHEMA)
+            # Seed Kalman filters from the most recent estimated wall reading per label
+            for r in c.execute("""SELECT s.label, s.temp_f FROM sensor s
+                    JOIN (SELECT label, MAX(ts) m FROM sensor WHERE name='Built-in (est.)' GROUP BY label) x
+                    ON s.label=x.label AND s.ts=x.m WHERE s.name='Built-in (est.)' AND s.temp_f IS NOT NULL"""):
+                self.filters[r["label"]] = WallKalman(initial_x=r["temp_f"])
 
     @contextlib.contextmanager
     def conn(self):
@@ -92,13 +124,38 @@ class Store:
             c.close()
 
     def write(self, ts, label, name, st):
-        sensors = st.get("sensors") or []
+        sensors = list(st.get("sensors") or [])
         mode = num(st.get("mode"))
         run = num(st.get("running_state"))
         fan = num(st.get("target_fan"))
+        avg_f = c_to_f(st.get("current_temp_c"))
+
+        # Only estimate + Kalman-filter if no actual built-in sensor reading exists
+        has_builtin = any(s.get("builtin") and num(s.get("temperature_c")) is not None for s in sensors)
+        if not has_builtin and avg_f is not None:
+            remote_temps_f = [
+                c_to_f(s.get("temperature_c"))
+                for s in sensors
+                if not s.get("builtin") and num(s.get("temperature_c")) is not None
+            ]
+            if remote_temps_f:
+                n = len(remote_temps_f) + 1
+                raw_wall_f = n * avg_f - sum(remote_temps_f)
+                kf = self.filters.setdefault(label, WallKalman())
+                est_wall_f = kf.update(raw_wall_f)
+                est_wall_c = (est_wall_f - 32) * 5 / 9
+                sensors.insert(0, {
+                    "name": "Built-in (est.)",
+                    "builtin": True,
+                    "temperature_c": est_wall_c,
+                    "occupancy": None,
+                    "battery": None,
+                    "low_battery": None,
+                })
+
         row = (
             ts, label, name, 1 if st.get("online") else 0,
-            c_to_f(st.get("current_temp_c")), num(st.get("humidity")),
+            avg_f, num(st.get("humidity")),
             c_to_f(st.get("target_temp_c")) if mode != 3 else None,
             c_to_f(st.get("heat_threshold_c")) if mode == 3 else None,
             c_to_f(st.get("cool_threshold_c")) if mode == 3 else None,
